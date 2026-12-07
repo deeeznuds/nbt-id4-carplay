@@ -66,6 +66,85 @@ Gatekeeper blocks unsigned apps on a plain double-click.
 
 Enter the head's root SSH password and press "Установить" (Install).
 
+## Advanced: manual install (plain SSH/scp, no installer)
+
+For anyone who'd rather check and push files by hand instead of using the
+app. All of this assumes SSH access is already set up (see
+[Getting SSH access](#getting-ssh-access)) and `carplay/cpd_final`,
+`carplay/nbt_decoder8`, `carplay/NbtCarPlay_final.tar` from this repo are
+on your machine.
+
+Check the head is reachable and is actually an NBT-B069 (ID4):
+
+```
+ssh root@169.254.199.99 'uname -a; grep -l NBT-B069 /fs/sda0/info/manifest_*.xml'
+```
+
+Check the libraries the plugin needs are present:
+
+```
+ssh root@169.254.199.99 'test -e /opt/sys/bin/WalControl && test -e /opt/sys/lib/libsys_dsi_colibry.so.3 && echo OK'
+```
+
+Remount `/fs/sda0` read-write and make the target directory:
+
+```
+ssh root@169.254.199.99 'mount -uw /fs/sda0 && mkdir -p /fs/sda0/carplay'
+```
+
+Back up the current `cpd` if one exists, then push the new daemon and
+decoder (SFTP is unreliable on this QNX image, so this project always
+pushes over a plain `cat >` instead of `scp`/`sftp`):
+
+```
+ssh root@169.254.199.99 'test -e /fs/sda0/carplay/cpd && cp -p /fs/sda0/carplay/cpd /fs/sda0/carplay/cpd.prev; true'
+cat carplay/cpd_final | ssh root@169.254.199.99 'cat > /fs/sda0/carplay/cpd.new && chmod 755 /fs/sda0/carplay/cpd.new'
+ssh root@169.254.199.99 'slay cpd; sleep 1; mv -f /fs/sda0/carplay/cpd.new /fs/sda0/carplay/cpd'
+cat carplay/nbt_decoder8 | ssh root@169.254.199.99 'cat > /fs/sda0/carplay/nbt_decoder.new && chmod 755 /fs/sda0/carplay/nbt_decoder.new'
+ssh root@169.254.199.99 'mv -f /fs/sda0/carplay/nbt_decoder.new /fs/sda0/carplay/nbt_decoder'
+```
+
+Push and unpack the plugin, backing up any existing one first:
+
+```
+ssh root@169.254.199.99 'mkdir -p /var/opt/hmi/data/rw/NbtCarPlay_new /var/opt/hmi/data/rw/NbtCarPlay_prev /var/opt/hmi/data/rw/Plugins/NbtCarPlay'
+cat carplay/NbtCarPlay_final.tar | ssh root@169.254.199.99 'cd /var/opt/hmi/data/rw/NbtCarPlay_new && cat > p.tar && tar xf p.tar && rm -f p.tar'
+ssh root@169.254.199.99 'cd /var/opt/hmi/data/rw && for f in NbtCarPlay.manifest NbtCarPlay.xml NbtCarPlay_ALL_Images.zip NbtCarPlay_ALL_Texts.zip libNbtCarPlay.so; do [ -e Plugins/NbtCarPlay/$f ] && mv Plugins/NbtCarPlay/$f NbtCarPlay_prev/$f; mv NbtCarPlay_new/$f Plugins/NbtCarPlay/$f; done'
+```
+
+Set the flags the daemon needs and clear any crash-loop flags left from a
+previous install:
+
+```
+ssh root@169.254.199.99 'touch /var/carplay_f6; rm -f /var/carplay_off /var/carplay_bootcnt /var/carplay_hwfail /var/carplay_noasrc; cd /var/opt/hmi/data/rw/Plugins/NbtCarPlay && rm -f off nostart noauto nopdc boots'
+```
+
+Restart the HMI so it picks up the plugin (it only scans plugins at its
+own startup) — Multimedia → CarPlay → "Перезагрузить NBT", or let the car
+sleep. **Never run `/sbin/shutdown` or `shutdown -S reboot` over SSH on
+this head** — on at least one car it left the head unable to boot until
+the battery was disconnected.
+
+Check it loaded:
+
+```
+ssh root@169.254.199.99 'test -e /dev/shmem/cpd-plugin.log && echo "plugin loaded" || echo "not loaded yet"'
+```
+
+Rollback by hand (reverses the plugin swap and restores `cpd.prev`):
+
+```
+ssh root@169.254.199.99 'cd /var/opt/hmi/data/rw && for f in NbtCarPlay.manifest NbtCarPlay.xml NbtCarPlay_ALL_Images.zip NbtCarPlay_ALL_Texts.zip libNbtCarPlay.so; do mv Plugins/NbtCarPlay/$f NbtCarPlay_new/$f; mv NbtCarPlay_prev/$f Plugins/NbtCarPlay/$f; done'
+ssh root@169.254.199.99 'mount -uw /fs/sda0 && slay cpd; sleep 1; cp /fs/sda0/carplay/cpd.prev /fs/sda0/carplay/cpd'
+```
+
+Kill switch without touching any files:
+
+```
+ssh root@169.254.199.99 'touch /var/carplay_off'    # disable
+ssh root@169.254.199.99 'rm -f /var/carplay_off /var/carplay_bootcnt'  # re-enable
+```
+
 ## What it does
 
 1. Checks every payload file's SHA-256 against `manifest.json` before
