@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "name": "cpd_final",
+      "sha256": "4d779a7774e5d5671e22ec1bba3382479d5e1641bdbfd0f0a18d1a1242ecf010",
+      "remote_path": "/fs/sda0/carplay/cpd",
+      "mode": "755"
+    },
+    {
+      "name": "nbt_decoder8",
+      "sha256": "2d5df6c57d27ce8d3eae9057c4a8a1b9eb1afeec0b0a060dce843fb06e3148e9",
+      "remote_path": "/fs/sda0/carplay/nbt_decoder",
+      "mode": "755"
+    },
+    {
+      "name": "NbtCarPlay_final.tar",
+      "sha256": "7da6920df5cf5cf794117dd19735d90f48e63f2623150ddf0bf068b6023e9eb9",
+      "remote_path": null,
+      "mode": null
+    }
+  ]
+}
