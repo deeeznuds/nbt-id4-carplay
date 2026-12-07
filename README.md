@@ -14,8 +14,8 @@ Carlinkit CPC200-CCPA USB dongle.
 
 ## Before you install
 
-1. Your head's SSH (root) access over ENET must already be enabled — the
-   installer does not set this up, it only uses it.
+1. SSH root access to the NBT and its root password. The installer does
+   not set this up for you, see [Getting SSH access](https://github.com/JayJay3071/nbt-android-auto#getting-ssh-access).
 2. In BimmerCode, code the `HU_NBT` block:
    - `A4A_REMOTE_APPS` = aktiv
    - `REMOTE_HMI` = aktiv
