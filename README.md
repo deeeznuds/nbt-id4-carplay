@@ -15,7 +15,7 @@ Carlinkit CPC200-CCPA USB dongle.
 ## Before you install
 
 1. SSH root access to the NBT and its root password. The installer does
-   not set this up for you, see [Getting SSH access](https://github.com/JayJay3071/nbt-android-auto#getting-ssh-access).
+   not set this up for you, see [Getting SSH access](#getting-ssh-access).
 2. In BimmerCode, code the `HU_NBT` block:
    - `A4A_REMOTE_APPS` = aktiv
    - `REMOTE_HMI` = aktiv
@@ -28,6 +28,31 @@ Carlinkit CPC200-CCPA USB dongle.
    No manual IP setup needed — Windows/macOS self-assign a compatible
    address, and the head always answers at `169.254.199.99`.
 4. Ignition/engine on, head unit fully booted (not mid-boot).
+
+## Getting SSH access
+
+The stock NBT does not accept SSH logins, so SSH has to be unlocked
+(patched) once before you can install anything.
+
+- How it was done on the developer's car: with FeatureInstaller. It can
+  take several attempts. The last step sometimes reports errors even
+  though SSH access was enabled, so try to connect (for example
+  `ssh root@169.254.199.99`) before you assume it failed.
+- Alternative method: the [Enable SSH guide on Bimmerfest](https://www.bimmerfest.com/threads/enable-ssh.1495527/)
+  has also been successfully tested by a community member.
+- Root password: it can be looked up in this forum thread:
+  [SSH access guide (supramkv.com)](https://www.supramkv.com/threads/ssh-access-guide-supra-nbtevo-headunit.24190/).
+  The thread is about the NBT Evo in the Toyota Supra; the root password
+  is given there.
+
+Unlocking SSH changes the head unit's configuration. As with everything
+here, you do it at your own risk.
+
+If you type commands on the head unit yourself: do not run
+`/sbin/shutdown` there. On one car it left the head unit unable to start
+until the car battery was disconnected. To restart the head unit, use
+Restart NBT on the page or in the installer. The installer and this
+project's programs never run that command.
 
 ## Running the installer
 
