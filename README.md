@@ -66,84 +66,116 @@ Gatekeeper blocks unsigned apps on a plain double-click.
 
 Enter the head's root SSH password and press "Установить" (Install).
 
-## Advanced: manual install (plain SSH/scp, no installer)
+## Advanced: manual install (plain SSH, no installer)
 
-For anyone who'd rather check and push files by hand instead of using the
-app. All of this assumes SSH access is already set up (see
-[Getting SSH access](#getting-ssh-access)) and `carplay/cpd_final`,
-`carplay/nbt_decoder8`, `carplay/NbtCarPlay_final.tar` from this repo are
-on your machine.
-
-Check the head is reachable and is actually an NBT-B069 (ID4):
+All commands run on your Mac/Linux machine. First set the head's address
+once in your shell:
 
 ```
-ssh root@169.254.199.99 'uname -a; grep -l NBT-B069 /fs/sda0/info/manifest_*.xml'
+export NBT=root@<HEAD_IP>
 ```
 
-Check the libraries the plugin needs are present:
+`<HEAD_IP>` is the head's address on the ENET network (`169.254.199.99`
+unless you've changed it). If you have an alias for the head in
+`~/.ssh/config`, you can put that in `NBT` instead. Files referenced
+below are `carplay/cpd_final`, `carplay/nbt_decoder8`,
+`carplay/NbtCarPlay_final.tar` from this repo.
+
+Head rules:
+- Don't start a second `cpd` — `slay cpd` first.
+- Don't stop a running `nbt_decoder` (`slay`/`KILL` on it reboots the
+  head).
+- Don't use `shutdown -S reboot` or `mmecli` over SSH.
+- Don't unpack the plugin on top of an already-unpacked one, and don't put
+  a second folder with a manifest inside `Plugins`.
+- Before writing to the head: `mount -uw /fs/sda0`.
+
+### 1. Preflight check (changes nothing)
 
 ```
-ssh root@169.254.199.99 'test -e /opt/sys/bin/WalControl && test -e /opt/sys/lib/libsys_dsi_colibry.so.3 && echo OK'
+ssh "$NBT" 'uname -a; grep -l NBT-B069 /fs/sda0/info/manifest_*.xml; ls -l /fs/sda0/lib/libusbdi.so.2 /opt/sys/bin/WalControl /opt/sys/lib/liba2i_client.so /opt/sys/lib/libsys_dsi_colibry.so.3; ls -l /fs/sda0/carplay /var/opt/hmi/data/rw/Plugins/NbtCarPlay'
 ```
 
-Remount `/fs/sda0` read-write and make the target directory:
+### 2. Writable partition and target folder
 
 ```
-ssh root@169.254.199.99 'mount -uw /fs/sda0 && mkdir -p /fs/sda0/carplay'
+ssh "$NBT" 'mount -uw /fs/sda0 && mkdir -p /fs/sda0/carplay'
 ```
 
-Back up the current `cpd` if one exists, then push the new daemon and
-decoder (SFTP is unreliable on this QNX image, so this project always
-pushes over a plain `cat >` instead of `scp`/`sftp`):
+### 3. Daemon
 
 ```
-ssh root@169.254.199.99 'test -e /fs/sda0/carplay/cpd && cp -p /fs/sda0/carplay/cpd /fs/sda0/carplay/cpd.prev; true'
-cat carplay/cpd_final | ssh root@169.254.199.99 'cat > /fs/sda0/carplay/cpd.new && chmod 755 /fs/sda0/carplay/cpd.new'
-ssh root@169.254.199.99 'slay cpd; sleep 1; mv -f /fs/sda0/carplay/cpd.new /fs/sda0/carplay/cpd'
-cat carplay/nbt_decoder8 | ssh root@169.254.199.99 'cat > /fs/sda0/carplay/nbt_decoder.new && chmod 755 /fs/sda0/carplay/nbt_decoder.new'
-ssh root@169.254.199.99 'mv -f /fs/sda0/carplay/nbt_decoder.new /fs/sda0/carplay/nbt_decoder'
+ssh "$NBT" 'cat > /fs/sda0/carplay/cpd.new && chmod 755 /fs/sda0/carplay/cpd.new' < carplay/cpd_final
+ssh "$NBT" 'ls -l /fs/sda0/carplay/cpd.new'
+ssh "$NBT" 'slay cpd; sleep 1; [ -e /fs/sda0/carplay/cpd ] && cp -p /fs/sda0/carplay/cpd /fs/sda0/carplay/cpd.prev; mv -f /fs/sda0/carplay/cpd.new /fs/sda0/carplay/cpd'
 ```
 
-Push and unpack the plugin, backing up any existing one first:
+The size in `ls -l` should match the local `carplay/cpd_final` file's
+size.
+
+### 4. Decoder
 
 ```
-ssh root@169.254.199.99 'mkdir -p /var/opt/hmi/data/rw/NbtCarPlay_new /var/opt/hmi/data/rw/NbtCarPlay_prev /var/opt/hmi/data/rw/Plugins/NbtCarPlay'
-cat carplay/NbtCarPlay_final.tar | ssh root@169.254.199.99 'cd /var/opt/hmi/data/rw/NbtCarPlay_new && cat > p.tar && tar xf p.tar && rm -f p.tar'
-ssh root@169.254.199.99 'cd /var/opt/hmi/data/rw && for f in NbtCarPlay.manifest NbtCarPlay.xml NbtCarPlay_ALL_Images.zip NbtCarPlay_ALL_Texts.zip libNbtCarPlay.so; do [ -e Plugins/NbtCarPlay/$f ] && mv Plugins/NbtCarPlay/$f NbtCarPlay_prev/$f; mv NbtCarPlay_new/$f Plugins/NbtCarPlay/$f; done'
+ssh "$NBT" 'cat > /fs/sda0/carplay/nbt_decoder.new && chmod 755 /fs/sda0/carplay/nbt_decoder.new' < carplay/nbt_decoder8
+ssh "$NBT" 'cd /fs/sda0/carplay && { [ ! -e nbt_decoder ] || mv nbt_decoder nbt_decoder.old; } && mv nbt_decoder.new nbt_decoder && ls -l nbt_decoder nbt_decoder.old'
 ```
 
-Set the flags the daemon needs and clear any crash-loop flags left from a
-previous install:
+The new decoder takes effect after the head restarts.
+
+### 5. Plugin
 
 ```
-ssh root@169.254.199.99 'touch /var/carplay_f6; rm -f /var/carplay_off /var/carplay_bootcnt /var/carplay_hwfail /var/carplay_noasrc; cd /var/opt/hmi/data/rw/Plugins/NbtCarPlay && rm -f off nostart noauto nopdc boots'
+ssh "$NBT" 'rm -rf /var/opt/hmi/data/rw/NbtCarPlay_new && mkdir -p /var/opt/hmi/data/rw/NbtCarPlay_new && cd /var/opt/hmi/data/rw/NbtCarPlay_new && cat > p.tar && tar xf p.tar && rm p.tar && ls -l' < carplay/NbtCarPlay_final.tar
+ssh "$NBT" 'cd /var/opt/hmi/data/rw && mkdir -p Plugins/NbtCarPlay NbtCarPlay_prev && for f in NbtCarPlay.manifest NbtCarPlay.xml NbtCarPlay_ALL_Images.zip NbtCarPlay_ALL_Texts.zip libNbtCarPlay.so; do { [ ! -e Plugins/NbtCarPlay/$f ] || mv Plugins/NbtCarPlay/$f NbtCarPlay_prev/$f; } && mv NbtCarPlay_new/$f Plugins/NbtCarPlay/$f || break; done; ls -l Plugins/NbtCarPlay'
 ```
 
-Restart the HMI so it picks up the plugin (it only scans plugins at its
-own startup) — Multimedia → CarPlay → "Перезагрузить NBT", or let the car
-sleep. **Never run `/sbin/shutdown` or `shutdown -S reboot` over SSH on
-this head** — on at least one car it left the head unable to boot until
-the battery was disconnected.
-
-Check it loaded:
+### 6. Flags
 
 ```
-ssh root@169.254.199.99 'test -e /dev/shmem/cpd-plugin.log && echo "plugin loaded" || echo "not loaded yet"'
+ssh "$NBT" 'touch /var/carplay_f6; rm -f /var/carplay_off /var/carplay_bootcnt /var/carplay_hwfail /var/carplay_noasrc; cd /var/opt/hmi/data/rw/Plugins/NbtCarPlay && rm -f off nostart noauto nopdc boots; ls -l /var/carplay_f6'
 ```
 
-Rollback by hand (reverses the plugin swap and restores `cpd.prev`):
+### 7. Apply
+
+The HMI only reads plugins at its own startup.
+- If Multimedia → CarPlay → "Перезагрузить NBT" already exists in the
+  head's menu: press it.
+- On a first-time install that entry doesn't exist yet: turn the car off
+  and let the head fall asleep (around 30 minutes).
+
+### 8. Check after restart
 
 ```
-ssh root@169.254.199.99 'cd /var/opt/hmi/data/rw && for f in NbtCarPlay.manifest NbtCarPlay.xml NbtCarPlay_ALL_Images.zip NbtCarPlay_ALL_Texts.zip libNbtCarPlay.so; do mv Plugins/NbtCarPlay/$f NbtCarPlay_new/$f; mv NbtCarPlay_prev/$f Plugins/NbtCarPlay/$f; done'
-ssh root@169.254.199.99 'mount -uw /fs/sda0 && slay cpd; sleep 1; cp /fs/sda0/carplay/cpd.prev /fs/sda0/carplay/cpd'
+ssh "$NBT" 'cat /dev/shmem/cpd-plugin.log; tail -30 /var/carplay.log; ls /var/carplay_off'
 ```
 
-Kill switch without touching any files:
+The plugin log should contain the line `cpd started from the plugin`.
+`/var/carplay_off` should not exist.
+
+Stop the daemon by hand: `ssh "$NBT" 'slay cpd'`
+
+### Rollback
 
 ```
-ssh root@169.254.199.99 'touch /var/carplay_off'    # disable
-ssh root@169.254.199.99 'rm -f /var/carplay_off /var/carplay_bootcnt'  # re-enable
+ssh "$NBT" 'cd /var/opt/hmi/data/rw && for f in NbtCarPlay.manifest NbtCarPlay.xml NbtCarPlay_ALL_Images.zip NbtCarPlay_ALL_Texts.zip libNbtCarPlay.so; do mv Plugins/NbtCarPlay/$f NbtCarPlay_new/$f && mv NbtCarPlay_prev/$f Plugins/NbtCarPlay/$f || break; done; ls -l Plugins/NbtCarPlay'
+ssh "$NBT" 'mount -uw /fs/sda0 && { slay cpd; sleep 1; cp /fs/sda0/carplay/cpd.prev /fs/sda0/carplay/cpd; }'
 ```
+
+After rolling back the plugin, the head needs a restart as in step 7.
+
+Disable CarPlay without removing anything: `ssh "$NBT" 'touch /var/carplay_off'`.
+Re-enable: `ssh "$NBT" 'rm /var/carplay_off /var/carplay_bootcnt'`.
+
+### Not verified
+
+- Step 5 with `mkdir -p Plugins/NbtCarPlay` (installing onto a head with
+  no existing plugin) and the decoder swap via `.new` are verified by
+  logic only, not run end-to-end exactly as written.
+- Installing on a clean head with no `customer.sh` hasn't been tested.
+  It isn't needed: the plugin starts the daemon itself.
+- Coding the `HU_NBT` block (`A4A_REMOTE_APPS`, `REMOTE_HMI`,
+  `CONNECTED_DRIVE` = `aktiv`) is done by the user before install. It
+  isn't checked from the head.
 
 ## What it does
 
