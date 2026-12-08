@@ -12,6 +12,13 @@ Carlinkit CPC200-CCPA USB dongle.
 - `dist/` — the ready-to-run installer: `NbtCarPlayInstaller.exe` (Windows),
   `NbtCarPlayInstaller-mac.zip` (macOS, unzip to get `NbtCarPlayInstaller.app`).
 
+## Source
+
+- [nbt-toolchain](https://github.com/deeeznuds/nbt-toolchain) — the QNX
+  cross-compilation toolchain used to build `cpd`/`nbt_decoder`.
+- [nbt-next-carplay](https://github.com/deeeznuds/nbt-next-carplay) — the
+  daemon/plugin source this repo's binaries are built from.
+
 ## Before you install
 
 1. SSH root access to the NBT and its root password. The installer does
@@ -64,7 +71,16 @@ SmartScreen will warn about an unknown publisher — click "More info" →
 `NbtCarPlayInstaller.app` → "Open" (not a double-click) and confirm —
 Gatekeeper blocks unsigned apps on a plain double-click.
 
-Enter the head's root SSH password and press "Установить" (Install).
+Enter the head's root SSH password and press "Установить" (Install). The
+installer restarts the HMI automatically when it's done — no need to wait
+for the car to sleep.
+
+**File placement:** the installer looks for `cpd_final`, `nbt_decoder8`,
+`NbtCarPlay_final.tar` and `manifest.json` in its own folder first, then
+in a `carplay` subfolder next to it. Simplest: just unzip/download this
+whole repo so `dist/` and `carplay/` stay as siblings — then it finds
+them automatically. If you downloaded files separately, drop the four
+`carplay/*` files into the same folder as the installer executable.
 
 ## Advanced: manual install (plain SSH, no installer)
 
@@ -137,11 +153,17 @@ ssh "$NBT" 'touch /var/carplay_f6; rm -f /var/carplay_off /var/carplay_bootcnt /
 
 ### 7. Apply
 
-The HMI only reads plugins at its own startup.
-- If Multimedia → CarPlay → "Перезагрузить NBT" already exists in the
-  head's menu: press it.
-- On a first-time install that entry doesn't exist yet: turn the car off
-  and let the head fall asleep (around 30 minutes).
+The HMI only reads plugins at its own startup, so restart it right away
+instead of waiting for the car to sleep:
+
+```
+ssh "$NBT" 'sync; /opt/car/bin/OnOffDSICommander appreset'
+```
+
+If that doesn't work: Multimedia → CarPlay → "Перезагрузить NBT" in the
+head's menu (if that entry already exists), or turn the car off and let
+the head fall asleep (~30 minutes) on a first-time install where it
+doesn't exist yet.
 
 ### 8. Check after restart
 
@@ -191,10 +213,10 @@ Re-enable: `ssh "$NBT" 'rm /var/carplay_off /var/carplay_bootcnt'`.
 5. Installs `cpd`, `nbt_decoder` and the plugin, sets the flags the daemon
    needs, clears any crash-loop stop flags left over from a previous
    install.
-6. Tells you to restart the HMI (Multimedia → CarPlay → "Перезагрузить
-   NBT", or let the car fall asleep on its own) — the HMI only scans for
-   plugins at its own startup, so a running head won't pick up the plugin
-   without this.
+6. Restarts the HMI itself (`sync; /opt/car/bin/OnOffDSICommander
+   appreset` over SSH) so the new plugin loads immediately — the HMI only
+   scans for plugins at its own startup, and you don't have to wait for
+   the car to sleep.
 
 ## If something goes wrong
 
