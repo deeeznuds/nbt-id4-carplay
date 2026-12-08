@@ -5,12 +5,15 @@ Carlinkit CPC200-CCPA USB dongle.
 
 ## Contents
 
-- `carplay/` — the compiled daemon, hardware decoder and HMI plugin binaries,
-  plus the `manifest.json` used by the installer to verify them
-  (`cpd_final` → `cpd`, `nbt_decoder8` → `nbt_decoder`, `NbtCarPlay_final.tar`
-  → the `NbtCarPlay` plugin).
 - `dist/` — the ready-to-run installer: `NbtCarPlayInstaller.exe` (Windows),
   `NbtCarPlayInstaller-mac.zip` (macOS, unzip to get `NbtCarPlayInstaller.app`).
+  **This is the only file most people need to download** — the daemon,
+  decoder and plugin are built in.
+- `carplay/` — the same daemon, hardware decoder and HMI plugin binaries
+  on their own, plus the `manifest.json` used to verify them
+  (`cpd_final` → `cpd`, `nbt_decoder8` → `nbt_decoder`, `NbtCarPlay_final.tar`
+  → the `NbtCarPlay` plugin) — only needed for the manual/advanced
+  install below.
 
 ## Source
 
@@ -71,16 +74,10 @@ SmartScreen will warn about an unknown publisher — click "More info" →
 `NbtCarPlayInstaller.app` → "Open" (not a double-click) and confirm —
 Gatekeeper blocks unsigned apps on a plain double-click.
 
-Enter the head's root SSH password and press "Установить" (Install). The
-installer restarts the HMI automatically when it's done — no need to wait
-for the car to sleep.
-
-**File placement:** the installer looks for `cpd_final`, `nbt_decoder8`,
-`NbtCarPlay_final.tar` and `manifest.json` in its own folder first, then
-in a `carplay` subfolder next to it. Simplest: just unzip/download this
-whole repo so `dist/` and `carplay/` stay as siblings — then it finds
-them automatically. If you downloaded files separately, drop the four
-`carplay/*` files into the same folder as the installer executable.
+That's it — the daemon, decoder and plugin are built into this file, no
+other downloads needed. Enter the head's root SSH password and press
+"Установить" (Install). The installer restarts the HMI automatically
+when it's done — no need to wait for the car to sleep.
 
 ## Advanced: manual install (plain SSH, no installer)
 
