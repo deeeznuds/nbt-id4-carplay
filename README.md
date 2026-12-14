@@ -81,6 +81,11 @@ when it's done — no need to wait for the car to sleep.
 
 ## Advanced: manual install (plain SSH, no installer)
 
+For a Windows `cmd.exe` fallback verified on an NBT where `wc` and `sync`
+are missing and `tar`/`appreset` cannot start, see
+[Windows fallback](docs/WINDOWS-FALLBACK.md). It also covers payload
+verification, backup/rollback and factory Bluetooth troubleshooting.
+
 All commands run on your Mac/Linux machine. First set the head's address
 once in your shell:
 
